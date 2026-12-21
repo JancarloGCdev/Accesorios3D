@@ -1,0 +1,42 @@
+{
+ "bob02": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/bob02/bob02_diffuse.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/bob02/bob02_diffuse.png"
+ },
+ "body": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/skins/young_caucasian_female/young_lightskinned_female_diffuse.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/skins/young_caucasian_female/young_lightskinned_female_diffuse.png"
+ },
+ "braid01": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/braid01/braid01_diffuse.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/braid01/braid01_diffuse.png"
+ },
+ "eyebrow010": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/eyebrows/eyebrow010/eyebrow010.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/eyebrows/eyebrow010/eyebrow010.png"
+ },
+ "eyelashes02": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/eyelashes/eyelashes02/eyelashes02.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/eyelashes/eyelashes02/eyelashes02.png"
+ },
+ "high-poly": {
+  "diffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/eyes/materials/brown_eye.png"
+ },
+ "long01": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/long01/long01_diffuse.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/long01/long01_diffuse.png"
+ },
+ "ponytail01": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/ponytail01/ponytail01_diffuse.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/hair/ponytail01/ponytail01_diffuse.png"
+ },
+ "toigo_ballet_flats": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/clothes/toigo_ballet_flats/BalletFlats.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/clothes/toigo_ballet_flats/BalletFlats.png",
+  "NormalMapTextue": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/clothes/toigo_ballet_flats/BalletFlatsPlainNorm.png"
+ },
+ "toigo_camisole_dress_with_full_skirt": {
+  "DiffuseTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/clothes/toigo_camisole_dress_with_full_skirt/CamisoleDressUV.png",
+  "AlphaMapTexture": "D:/herramientas/blender-4.5.18-windows-x64/portable/extensions/.user/user_default/mpfb/data/clothes/toigo_camisole_dress_with_full_skirt/CamisoleDressUV.png"
+ }
+}
