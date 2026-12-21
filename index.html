@@ -83,7 +83,7 @@ body.modo-probador .top [data-ir=probador]{opacity:0;pointer-events:none}
 #plegar{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;height:26px;padding:0 14px;border-radius:99px;font-size:11px;letter-spacing:.08em;color:var(--tinta2);background:rgba(255,255,255,.7);border:1px solid var(--borde)}
 #plegar i{width:9px;height:9px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .3s}
 .hoja.min #plegar i{transform:rotate(-135deg) translate(-2px,-2px)}
-.hoja.min #panel-joyas,.hoja.min #panel-modelo{display:none!important}
+.hoja.min #panel-joyas,.hoja.min #panel-modelo,.hoja.min #panel-poses{display:none!important}
 .hoja{transition:transform .35s}
 #portada{padding:0!important}
 .marca{font-family:var(--serif);font-weight:500;font-size:24px;letter-spacing:.06em;line-height:1;display:flex;flex-direction:column;align-items:flex-start}
@@ -456,6 +456,18 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
 @keyframes late{50%{transform:translateY(-3px)}}
 @keyframes vaiven{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
 @media (min-width:820px){#probador.guia .guia-giro{left:calc((100% - 440px)/2);top:40%}}
+/* poses */
+.poses-tit{margin:0 14px 8px;font-size:12.5px;color:var(--tinta2)}
+#poses{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 14px 10px;scroll-snap-type:x mandatory}
+#poses::-webkit-scrollbar{display:none}
+.pose{flex:0 0 118px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 6px 9px;border-radius:16px;background:#fff;border:1px solid #f0e2e7;text-align:left;color:var(--tinta);transition:border-color .2s,box-shadow .2s,transform .2s}
+.pose img{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:11px;background:linear-gradient(160deg,#fbeef2,#f3dde4);margin-bottom:5px}
+.pose b{font-weight:500;font-size:13px;line-height:1.2}
+.pose small{font-size:11px;color:var(--tinta2);line-height:1.25}
+.pose.on{border-color:var(--rosa3);box-shadow:0 0 0 3px rgba(168,72,108,.14)}
+.pose.on b{color:var(--rosa3)}
+#probador:not(.en-joyas) .guia-toca{display:none!important}
+@media (min-width:820px){#poses{flex-wrap:wrap;overflow:visible}.pose{flex-basis:calc((100% - 20px)/3)}}
 /* escritorio */
 @media (min-width:820px){
   .top{padding:22px 32px}
@@ -571,7 +583,7 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
   <section id="probador" aria-label="Probador 3D">
     <div class="p-top">
       <button id="subir" aria-label="Volver al inicio"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-      <div class="tabs"><button class="tab on" data-t="joyas">Joyas y bolsos</button><button class="tab" data-t="modelo">Tu modelo</button></div>
+      <div class="tabs"><button class="tab on" data-t="joyas">Joyas y bolsos</button><button class="tab" data-t="poses">Poses</button><button class="tab" data-t="modelo">Tu modelo</button></div>
       <span id="guardado">Guardado ✓</span>
     </div>
     <button class="q-launch" data-quiz><b>¿Indecisa?</b>Descubre tu brillo</button>
@@ -594,6 +606,10 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
         <div id="cats" class="chips"></div>
         <div id="rail"></div>
         <div id="detalle"></div>
+      </div>
+      <div id="panel-poses" hidden>
+        <p class="poses-tit">Ponla a posar y mira cómo luce cada pieza</p>
+        <div id="poses"></div>
       </div>
       <div id="panel-modelo" hidden>
         <div class="fila-m"><span>Ver como</span><div id="m-modo"><button class="chip" data-modo-m="maniqui">Maniquí</button><button class="chip" data-modo-m="real">Mi modelo</button></div></div>

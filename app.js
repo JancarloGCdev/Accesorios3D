@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { construir } from './joyas.js';
 import { MARCA, CATEGORIAS, PRODUCTOS, PRESETS, QUIZ, LOOKS, ETIQUETAS, fmt } from './productos.js';
 
@@ -93,6 +94,85 @@ let modelo, meshes = {}, MORPHS = ['delgada', 'curvy', 'plus', 'alta', 'baja'];
 const W = { delgada: 0, curvy: 0, plus: 0, alta: 0, baja: 0 };
 let ANC = null; // anclas crudas
 let A = null;   // anclas mezcladas (Vector3)
+
+// ---------------- esqueleto y poses ----------------
+// La modelo trae esqueleto: cada pose es un clip de una sola toma. Las joyas cuelgan de su hueso
+// (collar del pecho, aretes de la cabeza, pulsera y anillo de la mano derecha) y siguen cada pose.
+const H = {}, skins = [], restQ = {}, restInv = {}, POSE = {}, W0r = {};
+const hn = n => THREE.PropertyBinding.sanitizeNodeName(n);
+const hueso = n => H[hn(n)];
+let huesoRaiz = null;
+const raizBase = new THREE.Vector3(), raizRest = new THREE.Vector3(), poseOff = new THREE.Vector3(), CERO = new THREE.Vector3();
+// coloca los huesos donde caen en el cuerpo elegido (alta, curvy…) para que giren en el sitio correcto
+function ajustarEsqueleto() {
+  if (!huesoRaiz || !A?.rest) return;
+  const guarda = {};
+  for (const b of Object.values(H)) { guarda[b.name] = b.quaternion.clone(); b.quaternion.copy(restQ[b.name]); }
+  huesoRaiz.position.copy(raizBase);
+  modelo.updateMatrixWorld(true);
+  const w = new THREE.Vector3();
+  huesoRaiz.traverse(b => {
+    if (!b.isBone) return;
+    const p = A.rest[b.name]; if (!p) return;
+    w.copy(p); modelo.localToWorld(w);
+    b.parent.updateWorldMatrix(true, false); b.position.copy(b.parent.worldToLocal(w));
+    b.updateWorldMatrix(false, false);
+  });
+  modelo.updateMatrixWorld(true);
+  raizRest.copy(huesoRaiz.position);
+  // el archivo comprimido guarda una escala dentro de las matrices de enlace: se corrige sobre las originales
+  const rInv = root.matrixWorld.clone().invert(), Wn = {};
+  for (const b of Object.values(H)) { Wn[b.name] = rInv.clone().multiply(b.matrixWorld); restInv[b.name] = Wn[b.name].clone().invert(); }
+  for (const m of skins) m.skeleton.bones.forEach((b, i) => m.skeleton.boneInverses[i].copy(restInv[b.name]).multiply(W0r[b.name]).multiply(m.userData.ibm0[i]));
+  for (const b of Object.values(H)) b.quaternion.copy(guarda[b.name]);
+  huesoRaiz.position.copy(raizRest).add(poseOff);
+  modelo.updateMatrixWorld(true);
+}
+// un punto del cuerpo en reposo → dónde está ahora con la pose puesta
+function enPose(v, n) {
+  const b = hueso(n); if (!b || !restInv[b.name]) return v.clone();
+  return v.clone().applyMatrix4(restInv[b.name]).applyMatrix4(b.matrixWorld);
+}
+let poseNombre = 'reposo', poseTw = null;
+const poseDe = {}, poseOffDe = new THREE.Vector3();
+function ponerPose(n, dur = 0.9) {
+  if (!huesoRaiz) return;
+  const d = POSE[n] || null; poseNombre = POSE[n] ? n : 'reposo';
+  for (const b of Object.values(H)) poseDe[b.name] = b.quaternion.clone();
+  poseOffDe.copy(poseOff);
+  celular.visible = false;
+  const paso = f => {
+    for (const b of Object.values(H)) b.quaternion.slerpQuaternions(poseDe[b.name], d?.q[b.name] || restQ[b.name], f);
+    poseOff.lerpVectors(poseOffDe, d ? d.off : CERO, f); huesoRaiz.position.copy(raizRest).add(poseOff);
+  };
+  poseTw?.kill();
+  if (!dur) { paso(1); alTerminarPose(); return; }
+  const o = { f: 0 };
+  poseTw = gsap.to(o, { f: 1, duration: dur, ease: 'power2.inOut', onUpdate: () => paso(o.f), onComplete: alTerminarPose });
+}
+function alTerminarPose() { if (poseNombre === 'espejo') ponerCelular(); }
+// celular para la selfie frente al espejo (funda rosa hacia el espejo)
+const celular = (() => {
+  const g = new THREE.Group();
+  const funda = new THREE.Mesh(new RoundedBoxGeometry(0.071, 0.146, 0.009, 4, 0.01), new THREE.MeshPhysicalMaterial({ color: '#f1bfcd', roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.2 }));
+  g.add(funda);
+  const lente = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.03, 0.004, 3, 0.007), new THREE.MeshPhysicalMaterial({ color: '#2a2326', roughness: 0.15, clearcoat: 1 }));
+  lente.position.set(-0.017, 0.049, 0.0058); g.add(lente);
+  const pantalla = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.139), new THREE.MeshStandardMaterial({ color: '#141114', roughness: 0.08 }));
+  pantalla.position.z = -0.0047; pantalla.rotation.y = Math.PI; g.add(pantalla);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.visible = false; return g;
+})();
+function ponerCelular() {
+  const mu = hueso('wrist.R'), de = hueso('finger3-1.R'); if (!mu || !de) return;
+  const a = mu.getWorldPosition(new THREE.Vector3()), b = de.getWorldPosition(new THREE.Vector3());
+  celular.removeFromParent(); scene.add(celular);
+  celular.position.copy(a).lerp(b, 0.75).add(new THREE.Vector3(CEL.x, CEL.y, CEL.z));
+  celular.rotation.set(CEL.rx, CEL.ry, CEL.rz); celular.scale.setScalar(1);
+  celular.updateMatrixWorld(true); mu.attach(celular); celular.visible = true;
+  gsap.from(celular.scale, { x: 0.5, y: 0.5, z: 0.5, duration: 0.35, ease: 'back.out(2)' });
+}
+const CEL = { x: 0.006, y: 0.03, z: 0.02, rx: 0.05, ry: 0.3, rz: 0.06 };
 const texLoader = new THREE.TextureLoader();
 const tex = {};
 // texturas bajo demanda: el maniquí no usa ninguna, así que solo se bajan al crear la modelo
@@ -205,19 +285,24 @@ function mezclarAnclas() {
   out.bones = {};
   for (const [b, [h]] of Object.entries(base.bones)) { const r = cv(h); for (const m of MORPHS) if (W[m]) r.addScaledVector(cv(ANC[m].bones[b][0]).sub(cv(h)), W[m]); out.bones[b] = r; }
   out.neckC = out.bones.neck02;
+  out.rest = {};
+  for (const [b, h] of Object.entries(base.rest || {})) { const r = cv(h); for (const m of MORPHS) if (W[m] && ANC[m].rest) r.addScaledVector(cv(ANC[m].rest[b]).sub(cv(h)), W[m]); out.rest[hn(b)] = r; }
+  // pulsera y anillo van en la mano derecha: es la que posa (selfie, saludo, mano al rostro)
+  out.wristL = out.wristR; out.ringL = out.ringR;
   // collar largo: parte del collar y baja más por delante, sobre la piel del escote
   const cz = out.collar.reduce((s, p) => s + p.z, 0) / out.collar.length;
   const mz = Math.max(...out.collar.map(p => p.z - cz));
   out.largo = out.collar.map(p => { const f = Math.max(0, (p.z - cz) / mz); const e = f * f; return p.clone().add(new THREE.Vector3(0, -0.055 * e, 0.034 * Math.pow(f, 1.6))); });
   A = out;
+  ajustarEsqueleto();
 }
 
 // ---------------- accesorios puestos ----------------
 let puestos = {}; // cat -> {id, metal, color, grupo, brillos}
 function quitarCat(cat) {
   const p = puestos[cat]; if (!p) return;
-  root.remove(p.grupo); p.grupo.traverse(o => { if (o.isInstancedMesh) o.dispose?.(); });
-  p.brillos.forEach(b => { root.remove(b.sprite); b.sprite.material.dispose(); const i = brillos.indexOf(b); if (i >= 0) brillos.splice(i, 1); });
+  p.grupo.removeFromParent(); p.grupo.traverse(o => { if (o.isInstancedMesh) o.dispose?.(); });
+  p.brillos.forEach(b => { b.sprite.removeFromParent(); b.sprite.material.dispose(); const i = brillos.indexOf(b); if (i >= 0) brillos.splice(i, 1); });
   delete puestos[cat];
 }
 function ponerProducto(id, metal, color, { efecto = true } = {}) {
@@ -225,8 +310,11 @@ function ponerProducto(id, metal, color, { efecto = true } = {}) {
   quitarCat(p.cat);
   metal = metal || p.metales[0]; color = color || (p.colores ? p.colores[0] : undefined);
   const { grupo, brillos: bs } = construir(p.tipo, A, metal, color);
-  root.add(grupo);
-  const bb = bs.map(b => nuevoBrillo(b.p, b.s));
+  // la pieza se cuelga de su hueso para seguir la pose
+  const hb = huesoDe(p);
+  if (hb && restInv[hb.name]) { hb.add(grupo); grupo.matrixAutoUpdate = false; grupo.matrix.copy(restInv[hb.name]); grupo.updateMatrixWorld(true); }
+  else root.add(grupo);
+  const bb = bs.map(b => { const x = nuevoBrillo(b.p, b.s); grupo.add(x.sprite); return x; });
   puestos[p.cat] = { id, metal, color, grupo, brillos: bb };
   if (efecto) {
     grupo.traverse(o => { if (o.material && !o.material.userData.o) { } });
@@ -239,6 +327,10 @@ function ponerProducto(id, metal, color, { efecto = true } = {}) {
     navigator.vibrate?.(8);
   }
   onLookCambio();
+}
+function huesoDe(p) {
+  const n = { collares: p.tipo === 'choker' ? 'neck01' : 'spine01', aretes: 'head', pulseras: 'lowerarm02.R', anillos: 'finger4-1.R', bolsos: 'spine05' }[p.cat];
+  return n ? hueso(n) : null;
 }
 function quitarProducto(id) { const p = P[id]; if (puestos[p.cat]?.id === id) { quitarCat(p.cat); onLookCambio(); } }
 function reconstruirTodo() {
@@ -264,10 +356,12 @@ function vistas() {
   const tipoC = puestos.collares ? P[puestos.collares.id].tipo : 'collarLuna';
   const curva = tipoC === 'collarGota' ? A.largo : tipoC === 'choker' ? A.choker : A.collar;
   const fi = curva.reduce((b, p, i, arr) => (p.z - Math.abs(p.x) * 2 > arr[b].z - Math.abs(arr[b].x) * 2 ? i : b), 0);
-  const cuello = curva[fi].clone().add(new THREE.Vector3(0, tipoC === 'collarGota' ? 0.035 : 0.03, 0));
+  // con pose puesta, los puntos se siguen a su hueso (la mano, la cabeza…)
+  const cuello = enPose(curva[fi].clone().add(new THREE.Vector3(0, tipoC === 'collarGota' ? 0.035 : 0.03, 0)), 'spine01');
   const dCuello = tipoC === 'collarGota' ? 0.75 : 0.5;
-  const bolsoC = puestos.bolsos?.grupo.userData.centro || A.strapF[A.strapF.length - 1].clone();
-  const wr = A.wristL.c.clone().addScaledVector(A.wristL.ax, 0.02);
+  const bolsoC = enPose(puestos.bolsos?.grupo.userData.centro || A.strapF[A.strapF.length - 1].clone(), 'spine05');
+  const wr = enPose(A.wristL.c.clone().addScaledVector(A.wristL.ax, 0.02), 'lowerarm02.R');
+  const anillo = enPose(A.ringL.c.clone(), 'finger4-1.R');
   // plano medio: de la cintura a la cabeza, el collar como protagonista
   const tan = Math.tan(THREE.MathUtils.degToRad(15));
   const dPlano = Math.max(0.36, 0.25 / camera.aspect) / tan;
@@ -280,11 +374,14 @@ function vistas() {
     cuerpo34: { t: new THREE.Vector3(0, A.bottom + H * 0.52, 0), d: dFull * 0.92, az: 0.5, el: 0.06 },
     perfil: { t: new THREE.Vector3(0, A.bottom + H * 0.5, 0), d: dFull, az: Math.PI / 2, el: 0.04 },
     espalda: { t: new THREE.Vector3(0, A.bottom + H * 0.5, 0), d: dFull, az: Math.PI, el: 0.04 },
-    rostro: { t: new THREE.Vector3(0, top - 0.11, 0.02), d: 0.62, az: 0.18, el: 0.02 },
+    rostro: { t: enPose(new THREE.Vector3(0, top - 0.11, 0.02), 'head'), d: 0.62, az: 0.18, el: 0.02 },
     cuello: { t: cuello, d: dCuello, az: 0.22, el: 0.08 },
-    oreja: { t: A.earR.clone().add(new THREE.Vector3(0, -0.025, 0.02)), d: 0.52, az: -0.95, el: 0.06 },
-    muneca: { t: wr, d: 0.42, az: 0.55, el: 0.18 },
-    mano: { t: A.ringL.c.clone().add(new THREE.Vector3(0, 0.03, 0)), d: 0.36, az: 0.95, el: 0.12 },
+    oreja: { t: enPose(A.earR.clone().add(new THREE.Vector3(0, -0.025, 0.02)), 'head'), d: 0.52, az: -0.95, el: 0.06 },
+    muneca: { t: wr, d: 0.42, az: -0.55, el: 0.18 },
+    mano: { t: anillo.add(new THREE.Vector3(0, 0.03, 0)), d: 0.36, az: -0.95, el: 0.12 },
+    // poses: tres cuartos desde su derecha (la mano que posa) y busto
+    pose34: { t: new THREE.Vector3(0, A.bottom + H * 0.56, 0), d: dFull * 0.86, az: -0.55, el: 0.05 },
+    busto: { t: enPose(new THREE.Vector3(0, top - 0.25, 0), 'neck01'), d: movil() ? 1.3 : 1.05, az: -0.3, el: 0.04 },
     bolso: { t: bolsoC.clone().add(new THREE.Vector3(0, 0.08, 0)), d: 1.05, az: -0.42, el: 0.12 },
   };
 }
@@ -368,6 +465,24 @@ modelo.traverse(o => {
 const _setPelo = matPelo.color;
 Object.values(meshes).filter(m => m.userData.pelo).forEach(m => { m.material.color = _setPelo; });
 root.add(modelo);
+// esqueleto: huesos, reposo y las poses (un clip por pose)
+modelo.traverse(o => { if (o.isBone) { H[o.name] = o; restQ[o.name] = o.quaternion.clone(); } if (o.isSkinnedMesh) skins.push(o); });
+huesoRaiz = hueso('root') || null;
+skins.forEach(m => m.userData.ibm0 = m.skeleton.boneInverses.map(x => x.clone()));
+modelo.updateMatrixWorld(true);
+{ const rInv = root.matrixWorld.clone().invert(); for (const b of Object.values(H)) W0r[b.name] = rInv.clone().multiply(b.matrixWorld); }
+if (huesoRaiz) {
+  raizBase.copy(huesoRaiz.position);
+  for (const clip of gltf.animations) {
+    const q = {}, off = new THREE.Vector3();
+    for (const tr of clip.tracks) {
+      const i = tr.name.lastIndexOf('.'), bn = tr.name.slice(0, i), prop = tr.name.slice(i + 1);
+      if (prop === 'quaternion') q[bn] = new THREE.Quaternion().fromArray(tr.values, 0);
+      else if (prop === 'position' && bn === huesoRaiz.name) off.fromArray(tr.values, 0).sub(raizBase);
+    }
+    POSE[clip.name.replace(/^pose_/, '')] = { q, off };
+  }
+}
 Object.assign(W, pesosCuerpo());
 aplicarMorphs(); mezclarAnclas(); aplicarApariencia(); setManiqui(true);
 ponerLook(BASE_LOOK);
@@ -544,6 +659,7 @@ function entrarProbador() {
     pendienteLook = false;
   }
   controls.enabled = true;
+  ponerPose(S.pose || 'natural', 1.1);
   mostrarGuia();
   if (pendienteModelo) { pendienteModelo = false; abrirTab('modelo'); }
   else if (S.real) transformar(true);
@@ -553,6 +669,7 @@ function entrarProbador() {
 function salirProbador() {
   modo = 'historia'; document.body.classList.remove('modo-probador'); controls.enabled = false;
   transformar(false, false);
+  ponerPose('reposo', 0.6);
   lookProbador = Object.fromEntries(Object.entries(puestos).map(([c, p]) => [c, { id: p.id, metal: p.metal, color: p.color }]));
   capActual = -1;
 }
@@ -570,7 +687,8 @@ function irVista(nombre, dur = 0.9) {
   vistaTween?.kill();
   controls.enabled = false;
   vistaTween = gsap.to(o, { f: 1, duration: dur, ease: 'power3.inOut', onUpdate: () => {
-    const c = lerpVista(from, v, o.f); controls.target.copy(c.t); camera.position.copy(camPos(c)); camera.lookAt(c.t);
+    // el destino se recalcula: si la modelo está cambiando de pose, la cámara la sigue
+    const c = lerpVista(from, vistas()[nombre] || v, o.f); controls.target.copy(c.t); camera.position.copy(camPos(c)); camera.lookAt(c.t);
   }, onComplete: () => { controls.enabled = modo === 'probador'; } });
 }
 $$('.vbtn').forEach(b => b.onclick = () => {
@@ -755,8 +873,9 @@ function whatsapp(items) {
 // tabs probador
 function abrirTab(t) {
   tab = t; $$('.tab').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  $('#panel-joyas').hidden = tab !== 'joyas'; $('#panel-modelo').hidden = tab !== 'modelo';
-  plegar(false); $('.modo-sel').hidden = tab !== 'joyas';
+  $('#panel-joyas').hidden = tab !== 'joyas'; $('#panel-modelo').hidden = tab !== 'modelo'; $('#panel-poses').hidden = tab !== 'poses';
+  prob.classList.toggle('en-joyas', tab === 'joyas');
+  plegar(false); $('.modo-sel').hidden = tab === 'modelo';
   if (tab === 'modelo') {
     // al entrar a crear su modelo, el maniquí cobra vida
     if (esManiqui) { S.real = true; guardar(); transformar(true); }
@@ -764,6 +883,31 @@ function abrirTab(t) {
   }
 }
 $$('.tab').forEach(b => b.onclick = () => abrirTab(b.dataset.t));
+prob.classList.add('en-joyas');
+
+// poses de foto
+const POSES_UI = [
+  ['natural', 'Relajada', 'Todo el look'],
+  ['espejo', 'Selfie al espejo', 'Anillo, pulsera y bolso'],
+  ['saludo', 'Dando la mano', 'Anillo y pulsera'],
+  ['rostro', 'Mano al rostro', 'Aretes y anillo'],
+  ['cintura', 'Mano en la cintura', 'Bolso y pulsera'],
+  ['collar', 'Tocando el collar', 'Collar y anillo'],
+];
+const VISTA_POSE = { natural: 'cuerpo', espejo: 'cuerpo', saludo: 'pose34', rostro: 'busto', cintura: 'cuerpo', collar: 'busto' };
+if (!POSES_UI.some(([id]) => id === S.pose)) S.pose = 'natural';
+function pintarPoses() {
+  $('#poses').innerHTML = POSES_UI.map(([id, n, s]) => `<button class="pose ${S.pose === id ? 'on' : ''}" data-pose="${id}"><img src="assets/poses/${id}.webp" alt="" loading="lazy" width="300" height="400"><b>${n}</b><small>Luce: ${s}</small></button>`).join('');
+}
+pintarPoses();
+$('#poses').onclick = e => {
+  const b = e.target.closest('[data-pose]'); if (!b) return;
+  S.pose = b.dataset.pose; guardar(); pintarPoses();
+  ponerPose(S.pose);
+  if (modoToque === 'ver') plegar(true);
+  girando = false; $('.vbtn[data-v=girar]')?.classList.remove('on');
+  irVista(VISTA_POSE[S.pose], 1.1);
+};
 
 // panel "tu modelo"
 function pintarModelo() {
@@ -857,7 +1001,7 @@ function areaLibre() {
 function encuadre() {
   const a = areaLibre();
   const cx = (a.x0 + a.x1) / 2, cy = (a.y0 + a.y1) / 2;
-  const cuerpoEntero = modo === 'probador' ? ['cuerpo', 'perfil', 'espalda', 'bolso'].includes(vistaActual) : kScroll > CAPS.length - 1.6;
+  const cuerpoEntero = modo === 'probador' ? ['cuerpo', 'perfil', 'espalda', 'bolso', 'pose34'].includes(vistaActual) : kScroll > CAPS.length - 1.6;
   const z = cuerpoEntero ? Math.min((a.y1 - a.y0) / a.h, 1) * 1.1 : 1;
   cam.ox += (a.w / 2 - cx - cam.ox) * 0.1; cam.oy += (a.h / 2 - cy - cam.oy) * 0.1;
   cam.z = (cam.z || 1) + (Math.min(1, z) - (cam.z || 1)) * 0.1;
@@ -889,7 +1033,7 @@ function loop() {
   for (let j = brillos.length - 1; j >= 0; j--) {
     const b = brillos[j];
     if (b.burst) {
-      const a = (now - b.t0) / 900; if (a > 1) { root.remove(b.sprite); b.sprite.material.dispose(); brillos.splice(j, 1); continue; }
+      const a = (now - b.t0) / 900; if (a > 1) { b.sprite.removeFromParent(); b.sprite.material.dispose(); brillos.splice(j, 1); continue; }
       b.sprite.scale.setScalar(b.base * Math.sin(a * Math.PI)); b.sprite.material.opacity = 1 - a; b.sprite.material.rotation = a * 2;
     } else {
       const s = Math.pow(Math.max(0, Math.sin(t * b.sp + b.ph)), 10);
@@ -918,4 +1062,4 @@ gsap.from('.hero-txt > *', { y: 24, opacity: 0, filter: 'blur(8px)', stagger: 0.
 aplicarCap(0);
 ScrollTrigger.refresh();
 
-if (DEBUG) window.__a = { S, puestos, vistas, irVista, ponerProducto, ponerLook, camera, controls, get k() { return kScroll; }, A: () => A, renderer, scene, W };
+if (DEBUG) window.__a = { W, aplicarMorphs, mezclarAnclas, ponerPose, POSE, H, CEL, ponerCelular, celular, S, puestos, vistas, irVista, ponerProducto, ponerLook, camera, controls, get k() { return kScroll; }, A: () => A, renderer, scene, W };

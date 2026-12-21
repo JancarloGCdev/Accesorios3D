@@ -271,7 +271,8 @@ function ringBase(A, metal) {
   const R = W.r + 0.0011;
   const t = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0009, 10, 40).scale(1, 1, 1.5), mats(metal));
   t.position.copy(W.c); t.quaternion.setFromUnitVectors(Z, ax);
-  const out = X.clone().sub(ax.clone().multiplyScalar(ax.x)).normalize(); // dorso de la mano (izq.)
+  const lado = Math.sign(W.c.x) || 1; // +1 mano izquierda, -1 derecha
+  const out = X.clone().multiplyScalar(lado).sub(ax.clone().multiplyScalar(ax.x * lado)).normalize(); // dorso de la mano
   return { t, R, out, c: W.c };
 }
 B.solitario = (A, metal, sp) => {
