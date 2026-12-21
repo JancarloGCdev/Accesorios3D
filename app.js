@@ -533,7 +533,7 @@ function mostrarGuia() {
   if (localStorage.getItem('guia_ok')) return;
   prob.classList.add('guia');
   const fin = () => { prob.classList.remove('guia'); localStorage.setItem('guia_ok', '1'); canvas.removeEventListener('pointerdown', fin); clearTimeout(t); };
-  const t = setTimeout(() => prob.classList.remove('guia'), 9000);
+  const t = setTimeout(() => prob.classList.remove('guia'), 4500);
   canvas.addEventListener('pointerdown', fin); $('#rail').addEventListener('click', fin, { once: true });
 }
 $$('[data-crear]').forEach(b => b.onclick = () => { pendienteModelo = true; irProbador(); if (modo === 'probador') { pendienteModelo = false; abrirTab('modelo'); } });

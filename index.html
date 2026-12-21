@@ -96,7 +96,7 @@ body.modo-probador .top [data-ir=probador]{opacity:0;pointer-events:none}
 #bolsa-n{position:absolute;top:-3px;right:-3px;min-width:17px;height:17px;border-radius:9px;background:var(--rosa3);color:#fff;font-size:10px;display:grid;place-items:center;padding:0 4px}
 
 /* historia */
-main{position:relative;z-index:2}
+main{position:relative;z-index:2;pointer-events:none}
 #historia{position:relative}
 .cap{height:100vh;height:100svh;position:relative;display:flex;pointer-events:none}
 .cap>*{pointer-events:auto}
@@ -582,7 +582,6 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
       <button class="vbtn" data-v="espalda"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7"/></svg>Espalda</button>
       <button class="vbtn" data-v="girar"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M17 15.5l2 .5-.5 2"/></svg>360°</button>
     </div>
-    <div class="guia-giro" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 24h28M10 24l5-5M10 24l5 5M38 24l-5-5M38 24l-5 5"/></svg><span>Arrastra para girarla · pellizca para acercar</span></div>
     <div class="hoja">
       <div class="hoja-top">
         <button id="plegar" aria-label="Minimizar panel"><i></i><span>Ocultar</span></button>
