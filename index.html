@@ -10,18 +10,27 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Cinzel:wght@400;500;600&family=Montserrat:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preload" href="assets/modelo.glb" as="fetch" crossorigin>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+<link rel="preload" href="assets/anclas.json" as="fetch" crossorigin>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin> <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js" crossorigin> <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin> <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="joyas.js">
+<link rel="modulepreload" href="productos.js">
 <style>
 :root{
-  --blanco:#fffafb; --perla:#f8eef1; --rosa:#f2c4d0; --rosa2:#e7a0b4; --rosa3:#c46d88; --tinta:#3b2a31; --tinta2:#7a6168;
+  --blanco:#fffafb; --perla:#f8eef1; --rosa:#f2c4d0; --rosa2:#e7a0b4; --rosa3:#a8486c; --tinta:#3b2a31; --tinta2:#7a6168;
   --plata:#c9ccd3; --plata2:#9da1aa; --plata-grad:linear-gradient(135deg,#f4f5f7 0%,#c7cad1 38%,#fbfbfc 52%,#aeb2ba 78%,#e9ebee 100%);
   --vidrio:rgba(255,250,251,.72); --borde:rgba(255,255,255,.9); --sombra:0 18px 50px -18px rgba(120,60,80,.35);
   --serif:'Italiana','Didot','Bodoni 72',Georgia,serif; --grabado:'Cinzel',Georgia,serif; --sans:'Montserrat',system-ui,sans-serif;
@@ -41,10 +50,17 @@ body.modo-probador #c3d{pointer-events:auto;touch-action:none}
 
 /* carga */
 #carga{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(circle at 50% 40%,#fff,#f8e6ec)}
-#carga .marca{font-size:34px}
-#barra{width:160px;height:2px;background:rgba(157,161,170,.3);border-radius:2px;overflow:hidden}
-#barra i{display:block;height:100%;width:0;background:var(--plata-grad);transition:width .3s}
-#carga p{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--tinta2)}
+#carga .marca{font-size:26px;text-align:center}
+.c-aro{position:relative;width:132px;height:132px}
+.c-aro svg{width:100%;height:100%;animation:flota 3s ease-in-out infinite}
+#carga-arco{transition:stroke-dashoffset .35s ease-out}
+#carga-pct{position:absolute;left:0;right:0;bottom:-6px;text-align:center;font:600 13px var(--sans);color:var(--tinta);font-variant-numeric:tabular-nums}
+#carga p{font-size:13px;letter-spacing:.04em;color:#6d5a62;min-height:1.4em}
+@keyframes flota{50%{transform:translateY(-6px)}}
+#ocupado{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 50%);z-index:35;transform:translate(-50%,10px);display:flex;align-items:center;gap:10px;padding:11px 18px;border-radius:99px;background:rgba(59,42,49,.9);color:#fff;font-size:13.5px;opacity:0;pointer-events:none;transition:.3s;box-shadow:0 14px 30px -14px rgba(0,0,0,.5)}
+#ocupado.on{opacity:1;transform:translate(-50%,0)}
+#ocupado i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(1turn)}}
 
 /* barra superior */
 .top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 18px 10px;pointer-events:none}
@@ -112,7 +128,7 @@ h1 em{font-style:italic;display:block;color:var(--rosa3);min-height:1em}
 .c-precio{font-family:var(--serif);font-size:26px;font-weight:500;margin-right:auto}
 .btn{height:44px;padding:0 18px;border-radius:99px;font-size:14px;font-weight:500;letter-spacing:.02em;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .2s}
 .btn:active{transform:scale(.96)}
-.btn.rosa{background:linear-gradient(135deg,#d98aa1,#c46d88);color:#fff;box-shadow:0 10px 24px -10px rgba(196,109,136,.8)}
+.btn.rosa{background:linear-gradient(135deg,#b85478,#9c4064);color:#fff;box-shadow:0 10px 24px -10px rgba(156,64,100,.75)}
 .btn.linea{border:1px solid rgba(59,42,49,.18);background:rgba(255,255,255,.6)}
 .btn.plata{background:var(--plata-grad);color:var(--tinta);box-shadow:0 8px 20px -10px rgba(90,90,110,.6)}
 .puntos{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:15;display:flex;flex-direction:column;gap:9px;transition:opacity .3s}
@@ -429,6 +445,17 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
 .q-acc .btn{width:100%;height:52px}
 @media (min-width:820px){#quiz{padding:24px}.q-box{width:520px;height:auto;max-height:calc(100vh - 48px);border-radius:32px;box-shadow:var(--sombra);padding:22px 30px 30px}.q-body{justify-content:flex-start}}
 
+/* guías: qué hacer en cada paso */
+.hero-tienda{display:inline-flex!important;align-items:center;gap:6px;height:40px;padding:0 18px;border-radius:99px;border:1px solid rgba(59,42,49,.28);background:rgba(255,255,255,.8);text-decoration:none!important;font-weight:500!important;font-size:13.5px!important}
+.hero-tienda span{transition:transform .25s}.hero-tienda:hover span{transform:translateX(3px)}
+.guia-toca,.guia-giro{display:none}
+#probador.guia .guia-toca{display:block;margin:0 14px 8px;padding:9px 12px;border-radius:14px;background:var(--tinta);color:#fff;font-size:13px;text-align:center;animation:late 1.6s ease-in-out infinite}
+#probador.guia .guia-giro{display:flex;position:absolute;left:50%;top:21%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:6px;color:var(--tinta);pointer-events:none;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);padding:12px 16px;border-radius:18px;box-shadow:var(--sombra);font-size:13px;font-weight:500;text-align:center;max-width:220px}
+#probador.guia .guia-giro svg{width:40px;height:40px;animation:vaiven 1.6s ease-in-out infinite}
+.hoja.min .guia-toca{display:none!important}
+@keyframes late{50%{transform:translateY(-3px)}}
+@keyframes vaiven{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+@media (min-width:820px){#probador.guia .guia-giro{left:calc((100% - 440px)/2);top:40%}}
 /* escritorio */
 @media (min-width:820px){
   .top{padding:22px 32px}
@@ -466,7 +493,21 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
 </style>
 </head>
 <body>
-<div id="carga"><div class="marca"><b>Tu Marca</b><small>accesorios</small></div><div id="barra"><i></i></div><p>Preparando tu probador</p></div>
+<div id="carga" role="status" aria-live="polite">
+  <div class="c-aro">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="gPlata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9bdc6"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#c46d88"/></linearGradient></defs>
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#efdbe2" stroke-width="2"/>
+      <circle id="carga-arco" cx="60" cy="60" r="52" fill="none" stroke="url(#gPlata)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 60 60)"/>
+      <path d="M72 38a24 24 0 1 0 0 44 19 19 0 1 1 0-44z" fill="#e3e5ea" stroke="#c9ccd3" stroke-width="1"/>
+      <circle cx="76" cy="44" r="2.4" fill="#fff"/>
+    </svg>
+    <b id="carga-pct">0%</b>
+  </div>
+  <div class="marca"><b>Tu Marca</b><small>accesorios</small></div>
+  <p id="carga-frase">Puliendo la plata…</p>
+</div>
+<div id="ocupado" role="status" aria-live="polite"><i></i><span>Cargando…</span></div>
 <canvas id="c3d" aria-label="Modelo 3D con accesorios"></canvas>
 
 <header class="top">
@@ -488,7 +529,7 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
         <h1>Hoy brillas con<em id="rota">tu collar</em></h1>
         <p>Pruébate cada pieza en 3D antes de elegirla.</p>
         <button class="hero-tag" id="hero-tag"><img alt="" id="hero-tag-img"><span><b>Collar Luna</b><em>$89.000</em></span><i>Ver</i></button>
-        <button class="hero-tienda" data-ir="tienda">o mira toda la colección ›</button>
+        <button class="hero-tienda" data-ir="tienda">Ver toda la tienda <span aria-hidden="true">→</span></button>
       </div>
       <div class="pista"><i></i>Desliza</div>
     </section>
@@ -496,27 +537,27 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
     <section class="cap" data-cap="1" data-prod="luna">
       <div class="c-card"><span class="c-num">01 · Collares</span><p class="c-tag">El detalle que todos notan</p>
         <h2 class="c-nombre"></h2><p class="c-frase"></p><div class="metales"></div>
-        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar más</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
+        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar en 3D</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
     </section>
     <section class="cap" data-cap="2" data-prod="perlagota">
       <div class="c-card"><span class="c-num">02 · Aretes</span><p class="c-tag">Para mirarte de perfil</p>
         <h2 class="c-nombre"></h2><p class="c-frase"></p><div class="metales"></div>
-        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar más</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
+        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar en 3D</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
     </section>
     <section class="cap" data-cap="3" data-prod="tennis">
       <div class="c-card"><span class="c-num">03 · Pulseras</span><p class="c-tag">Brillo en cada gesto</p>
         <h2 class="c-nombre"></h2><p class="c-frase"></p><div class="metales"></div>
-        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar más</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
+        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar en 3D</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
     </section>
     <section class="cap" data-cap="4" data-prod="solitario">
       <div class="c-card"><span class="c-num">04 · Anillos</span><p class="c-tag">El toque final</p>
         <h2 class="c-nombre"></h2><p class="c-frase"></p><div class="metales"></div>
-        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar más</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
+        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar en 3D</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
     </section>
     <section class="cap" data-cap="5" data-prod="blush">
       <div class="c-card"><span class="c-num">05 · Bolsos</span><p class="c-tag">Todo lo tuyo, con estilo</p>
         <h2 class="c-nombre"></h2><p class="c-frase"></p><div class="metales"></div>
-        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar más</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
+        <div class="c-pie"><span class="c-precio"></span><button class="btn linea c-probar">Probar en 3D</button><button class="btn rosa c-quiero">Lo quiero</button></div></div>
     </section>
     <section class="cap" data-cap="6" id="final">
       <div class="c-card"><span class="c-num">Tu turno</span>
@@ -541,6 +582,7 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
       <button class="vbtn" data-v="espalda"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7M4 4v4.7h4.7"/></svg>Espalda</button>
       <button class="vbtn" data-v="girar"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M17 15.5l2 .5-.5 2"/></svg>360°</button>
     </div>
+    <div class="guia-giro" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 24h28M10 24l5-5M10 24l5 5M38 24l-5-5M38 24l-5 5"/></svg><span>Arrastra para girarla · pellizca para acercar</span></div>
     <div class="hoja">
       <div class="hoja-top">
         <button id="plegar" aria-label="Minimizar panel"><i></i><span>Ocultar</span></button>
@@ -548,6 +590,7 @@ body.en-tienda #resumen.on~#v-pedido{transform:translateY(140%)}
           <button data-modo="ver" class="on">Ver al tocar</button><button data-modo="armar">Armar la pinta</button>
         </div>
       </div>
+      <p class="guia-toca">Toca una joya para ponérsela <span aria-hidden="true">↓</span></p>
       <div id="panel-joyas">
         <div id="cats" class="chips"></div>
         <div id="rail"></div>

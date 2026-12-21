@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { construir } from './joyas.js';
 import { MARCA, CATEGORIAS, PRODUCTOS, PRESETS, QUIZ, LOOKS, ETIQUETAS, fmt } from './productos.js';
 
@@ -94,9 +95,39 @@ let ANC = null; // anclas crudas
 let A = null;   // anclas mezcladas (Vector3)
 const texLoader = new THREE.TextureLoader();
 const tex = {};
-function T(url, srgb = true) {
-  if (!tex[url]) { const t = texLoader.load(url); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; tex[url] = t; }
-  return tex[url];
+// texturas bajo demanda: el maniquí no usa ninguna, así que solo se bajan al crear la modelo
+const texP = {};
+function TP(url) {
+  if (!texP[url]) texP[url] = new Promise(res => {
+    const t = texLoader.load(url, () => res(t), undefined, () => res(t));
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; tex[url] = t;
+  });
+  return texP[url];
+}
+const URL_TEX = {
+  piel: () => `assets/tex/piel_${S.piel}.webp`, ojo: () => `assets/tex/ojo_${S.ojos}.webp`, pelo: id => `assets/tex/pelo_${id}.webp`,
+  cejas: 'assets/tex/eyebrow010.webp', pestanas: 'assets/tex/eyelashes02.webp', zapato: 'assets/tex/zapato.webp',
+};
+// aviso pequeño mientras algo carga ("Dando vida a tu modelo…")
+let ocupadoN = 0;
+function ocupado(on, txt) {
+  ocupadoN = Math.max(0, ocupadoN + (on ? 1 : -1));
+  const el = $('#ocupado'); if (txt) $('span', el).textContent = txt;
+  clearTimeout(el._t);
+  if (ocupadoN) el._t = setTimeout(() => el.classList.add('on'), 120); else el.classList.remove('on');
+}
+async function aplicarTexturas() {
+  const urls = [URL_TEX.piel(), URL_TEX.ojo(), URL_TEX.pelo(S.peinado), URL_TEX.cejas, URL_TEX.pestanas, URL_TEX.zapato];
+  const falta = urls.some(u => !tex[u]?.image);
+  if (falta) ocupado(true, 'Dando vida a tu modelo…');
+  const [piel, ojo, pelo, cejas, pest, zap] = await Promise.all(urls.map(TP));
+  if (falta) ocupado(false);
+  if (matPiel.map !== piel) { matPiel.map = piel; matPiel.needsUpdate = true; }
+  if (matOjo.map !== ojo) { matOjo.map = ojo; matOjo.needsUpdate = true; }
+  if (matZapato.map !== zap) { matZapato.map = zap; matZapato.needsUpdate = true; }
+  const mp = meshes[S.peinado]; if (mp && mp.material.map !== pelo) { mp.material.map = pelo; mp.material.needsUpdate = true; }
+  for (const [n, t] of [['eyebrow010', cejas], ['eyelashes02', pest]]) if (meshes[n] && meshes[n].material.map !== t) { meshes[n].material.map = t; meshes[n].material.needsUpdate = true; }
+  if (!esManiqui) for (const [id] of PEINADOS) if (meshes[id]) meshes[id].visible = id === S.peinado;
 }
 const matPiel = new THREE.MeshPhysicalMaterial({ roughness: 0.56, sheen: 0.35, sheenColor: '#ffc9b8', sheenRoughness: 0.5, specularIntensity: 0.4, clearcoat: 0.04 });
 const matPelo = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.05, alphaTest: 0.45, side: THREE.DoubleSide, alphaToCoverage: true, envMapIntensity: 0.9 });
@@ -117,13 +148,15 @@ function setManiqui(on) {
     else if (n.startsWith('toigo_camisole')) o.material = on ? matVestManiqui : matVestido;
     else if (n.startsWith('toigo_ballet')) o.material = on ? matZapManiqui : matZapato;
     else if (n.startsWith('eyebrow') || n.startsWith('eyelash')) o.visible = !on;
-    else if (o.userData.pelo) o.visible = !on && n === S.peinado;
+    else if (o.userData.pelo) o.visible = !on && n === S.peinado && !!o.material.map;
   }
   document.body.classList.toggle('es-maniqui', on);
   $$('[data-modo-m]').forEach(b => b.classList.toggle('on', (b.dataset.modoM === 'maniqui') === on));
 }
 // cambio con destello: el maniquí "cobra vida"
-function transformar(real, efecto = true) {
+async function transformar(real, efecto = true) {
+  if (real === !esManiqui) return;
+  if (real) await aplicarTexturas();
   if (real === !esManiqui) return;
   if (!efecto) { setManiqui(!real); return; }
   gsap.timeline()
@@ -135,10 +168,8 @@ function transformar(real, efecto = true) {
   }
 }
 function aplicarApariencia() {
-  matPiel.map = T(`assets/tex/piel_${S.piel}.jpg`); matPiel.needsUpdate = true;
-  matOjo.map = T(`assets/tex/ojo_${S.ojos}.webp`); matOjo.needsUpdate = true;
   matPelo.color.set(S.pelo);
-  for (const [id] of PEINADOS) if (meshes[id]) meshes[id].visible = !esManiqui && id === S.peinado;
+  if (!esManiqui) aplicarTexturas();
   const satin = S.vestido === '#c3c7cf';
   matVestido.color.set(S.vestido); matVestido.metalness = satin ? 0.45 : 0.0;
   matVestido.sheenColor.set(S.vestido).lerp(new THREE.Color('#ffffff'), 0.55);
@@ -294,12 +325,29 @@ function aplicarCap(i) {
 }
 
 // ---------------- carga ----------------
-const manager = new THREE.LoadingManager();
-manager.onProgress = (u, l, t) => { $('#barra i').style.width = Math.round(l / t * 100) + '%'; };
+// progreso real: se baja el modelo por partes y se muestra el porcentaje
+function progresoCarga(f) {
+  const p = Math.round(f * 100);
+  $('#carga-pct').textContent = p + '%';
+  $('#carga-arco').style.strokeDashoffset = 100 - p;
+}
+async function bajar(url, peso, onP) {
+  const r = await fetch(url);
+  const total = +r.headers.get('content-length') || peso;
+  if (!r.body?.getReader) { const b = await r.arrayBuffer(); onP(1); return b; }
+  const lector = r.body.getReader(), trozos = []; let n = 0;
+  for (;;) { const { done, value } = await lector.read(); if (done) break; trozos.push(value); n += value.length; onP(Math.min(1, n / total)); }
+  const buf = new Uint8Array(n); let o = 0; for (const t of trozos) { buf.set(t, o); o += t.length; }
+  return buf.buffer;
+}
+const frasesCarga = ['Puliendo la plata…', 'Engastando cristales…', 'Ensartando perlas…', 'Preparando tu vitrina…'];
+let fraseI = 0; const fraseT = setInterval(() => { fraseI = (fraseI + 1) % frasesCarga.length; $('#carga-frase').textContent = frasesCarga[fraseI]; }, 1400);
+const gltfLoader = new GLTFLoader(); gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 const [gltf, anc] = await Promise.all([
-  new GLTFLoader(manager).loadAsync('assets/modelo.glb'),
+  bajar('assets/modelo.glb', 1050000, f => progresoCarga(f * 0.85)).then(b => gltfLoader.parseAsync(b, '')),
   fetch('assets/anclas.json').then(r => r.json()),
 ]);
+progresoCarga(0.9);
 ANC = anc;
 modelo = gltf.scene;
 modelo.traverse(o => {
@@ -307,12 +355,12 @@ modelo.traverse(o => {
   meshes[o.name] = o; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
   const n = o.name;
   if (n === 'body') o.material = matPiel;
-  else if (PEINADOS.some(([id]) => id === n)) { const m = matPelo.clone(); m.map = T(`assets/tex/pelo_${n}.webp`); o.material = m; o.userData.pelo = true; }
+  else if (PEINADOS.some(([id]) => id === n)) { const m = matPelo.clone(); o.material = m; o.userData.pelo = true; o.visible = false; }
   else if (n.startsWith('toigo_camisole')) o.material = matVestido;
-  else if (n.startsWith('toigo_ballet')) { o.material = matZapato; matZapato.map = T('assets/tex/zapato.jpg'); }
+  else if (n.startsWith('toigo_ballet')) o.material = matZapato;
   else if (n === 'high-poly') { o.material = matOjo; o.castShadow = false; }
   else if (n.startsWith('eyebrow') || n.startsWith('eyelash')) {
-    o.material = new THREE.MeshStandardMaterial({ map: T(`assets/tex/${n}.webp`), transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.8, color: n.startsWith('eyelash') ? '#2a2222' : '#ffffff' });
+    o.material = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.8, color: n.startsWith('eyelash') ? '#2a2222' : '#ffffff' });
     o.castShadow = false; o.renderOrder = 2;
   }
 });
@@ -358,11 +406,13 @@ function crearFotografo(size) {
   foto.cerrar = () => { r2.dispose(); r2.forceContextLoss(); };
   return foto;
 }
-const thumbs = (() => {
-  const f = crearFotografo(220), out = {};
-  for (const p of PRODUCTOS) out[p.id] = f(p);
-  f.cerrar(); return out;
-})();
+// las fotos de producto ya vienen hechas en assets/fotos (se generan con ?exportar)
+const thumbs = Object.fromEntries(PRODUCTOS.map(p => [p.id, `assets/fotos/${p.id}.webp`]));
+if (new URLSearchParams(location.search).has('exportar')) {
+  const chica = crearFotografo(220), grande = crearFotografo(420), out = {};
+  for (const p of PRODUCTOS) { out[p.id] = chica(p); for (const m of p.metales) out[`${p.id}_${m}`] = grande(p, m, undefined, true); }
+  chica.cerrar(); grande.cerrar(); window.__fotos = out;
+}
 
 // ---------------- UI: historia ----------------
 const capsEl = $$('.cap[data-cap]');
@@ -478,6 +528,14 @@ function irProbador(cat, conLook) {
   if (modo === 'probador' && pendienteLook) entrarProbador();
 }
 let pendienteLook = false, pendienteModelo = false;
+// la primera vez en el probador: "toca una joya" y "arrastra para girarla"
+function mostrarGuia() {
+  if (localStorage.getItem('guia_ok')) return;
+  prob.classList.add('guia');
+  const fin = () => { prob.classList.remove('guia'); localStorage.setItem('guia_ok', '1'); canvas.removeEventListener('pointerdown', fin); clearTimeout(t); };
+  const t = setTimeout(() => prob.classList.remove('guia'), 9000);
+  canvas.addEventListener('pointerdown', fin); $('#rail').addEventListener('click', fin, { once: true });
+}
 $$('[data-crear]').forEach(b => b.onclick = () => { pendienteModelo = true; irProbador(); if (modo === 'probador') { pendienteModelo = false; abrirTab('modelo'); } });
 function entrarProbador() {
   modo = 'probador'; document.body.classList.add('modo-probador');
@@ -486,6 +544,7 @@ function entrarProbador() {
     pendienteLook = false;
   }
   controls.enabled = true;
+  mostrarGuia();
   if (pendienteModelo) { pendienteModelo = false; abrirTab('modelo'); }
   else if (S.real) transformar(true);
   pintarCats(); pintarProductos();
@@ -565,7 +624,7 @@ const coleccion = $('#coleccion');
 let filtro = 'todo', vitrinaLista = false;
 const fotos = {}, vMetal = {};
 const BOLSA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
-function fotoV(p, m) { return fotos[p.id + '|' + m] || thumbs[p.id]; }
+function fotoV(p, m) { return `assets/fotos/${p.id}_${m}.webp`; }
 function pintarFiltros() {
   $('#v-filtros').innerHTML = [['todo', 'Todo'], ...CATEGORIAS.map(c => [c.id, c.nombre])].map(([id, n]) => `<button data-f="${id}" class="${filtro === id ? 'on' : ''}">${n}</button>`).join('');
 }
@@ -575,7 +634,7 @@ function pintarVitrina() {
   $('#v-grid').innerHTML = lista.map(p => {
     const m = vMetal[p.id] || p.metales[0], puesto = puestos[p.cat]?.id === p.id, tag = ETIQUETAS[p.id];
     return `<article class="v-card" data-id="${p.id}">
-      <button class="v-foto" data-probar="${p.id}" aria-label="Probar ${p.nombre} en 3D"><img src="${fotoV(p, m)}" alt="${p.nombre}">
+      <button class="v-foto" data-probar="${p.id}" aria-label="Probar ${p.nombre} en 3D"><img src="${fotoV(p, m)}" alt="${p.nombre}" loading="lazy" decoding="async" width="420" height="420">
         ${tag ? `<span class="v-tag ${tag === 'Nuevo' ? 'nuevo' : ''}">${tag}</span>` : ''}<span class="v-probar">✦ Probar en 3D</span></button>
       <div class="v-info"><b>${p.nombre}</b><span class="v-precio">${fmt(p.precio)}</span>
         <div class="v-metales">${p.metales.map(x => `<button data-m="${x}" class="${x === m ? 'on' : ''}" aria-label="${nombreMetal(x)}"></button>`).join('')}<small>${nombreMetal(m)}</small></div>
@@ -640,16 +699,7 @@ $('#v-combos').onclick = e => {
 $('#v-pedido-ver').onclick = () => abrirResumen();
 $('#v-pedido-pedir').onclick = () => abrirResumen();
 ScrollTrigger.create({ trigger: coleccion, start: 'top 60%', end: 'bottom top', toggleClass: { targets: document.body, className: 'en-tienda' } });
-// fotos grandes de catálogo, en segundo plano para no frenar la carga
-function hacerFotos() {
-  const f = crearFotografo(420), cola = PRODUCTOS.flatMap(p => p.metales.map(m => [p, m]));
-  const paso = () => {
-    const [p, m] = cola.shift(); fotos[p.id + '|' + m] = f(p, m, undefined, true);
-    const img = $(`.v-card[data-id="${p.id}"] .v-foto img`); if (img && (vMetal[p.id] || p.metales[0]) === m) img.src = fotos[p.id + '|' + m];
-    if (cola.length) setTimeout(paso, 30); else f.cerrar();
-  };
-  setTimeout(paso, 400);
-}
+
 
 onLookCambio = () => {
   const l = lookActual(); const total = l.reduce((s, p) => s + p.precio, 0);
@@ -769,7 +819,7 @@ $('#subir').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
 $('#bolsa').onclick = () => abrirResumen();
 $$('[data-ir=tienda]').forEach(b => b.onclick = e => { e.preventDefault(); scrollTo({ top: coleccion.offsetTop, behavior: 'smooth' }); });
 plegar(false);
-pintarFiltros(); pintarCombos(); pintarVitrina(); actualizarVitrina(); hacerFotos();
+pintarFiltros(); pintarCombos(); pintarVitrina(); actualizarVitrina();
 
 // ---------------- loop ----------------
 function resize() {
@@ -852,11 +902,18 @@ function loop() {
   if (coleccion.getBoundingClientRect().top > 0) renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
+// los materiales se compilan en paralelo, sin congelar la pantalla de carga
+progresoCarga(0.93);
+await renderer.compileAsync(scene, camera).catch(() => {});
 loop();
 
 // fin de carga
+progresoCarga(1); clearInterval(fraseT);
 document.body.classList.add('listo');
-gsap.to('#carga', { opacity: 0, duration: 0.8, delay: 0.2, onComplete: () => $('#carga').remove() });
+gsap.to('#carga', { opacity: 0, duration: 0.7, delay: 0.15, onComplete: () => $('#carga').remove() });
+// con la página ya visible, se adelantan en segundo plano las texturas de la modelo real
+const enReposo = window.requestIdleCallback || (f => setTimeout(f, 1));
+setTimeout(() => enReposo(() => [URL_TEX.piel(), URL_TEX.ojo(), URL_TEX.pelo(S.peinado), URL_TEX.cejas, URL_TEX.pestanas, URL_TEX.zapato].forEach(TP)), 5000);
 gsap.from('.hero-txt > *', { y: 24, opacity: 0, filter: 'blur(8px)', stagger: 0.12, duration: 0.9, delay: 0.35, ease: 'power2.out' });
 aplicarCap(0);
 ScrollTrigger.refresh();
